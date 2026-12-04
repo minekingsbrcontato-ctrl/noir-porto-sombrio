@@ -1,0 +1,30 @@
+# Publica uma versão do jogo: quando o ramo "publicar" recebe um NoirPortoSombrio.apk e um versao.json,
+# cria a release v<versionName> com os dois arquivos e a marca como a mais recente.
+# O app instalado lê releases/latest/download/versao.json ao abrir e oferece a atualização.
+name: Publicar versão
+on:
+  push:
+    branches: [publicar]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: publicar
+      - name: Criar release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOME=$(jq -r .versionName versao.json)
+          jq -r '.notas[]? | "- " + .' versao.json > notas.md
+          [ -s notas.md ] || echo "Versão $NOME" > notas.md
+          if gh release view "v$NOME" >/dev/null 2>&1; then
+            gh release upload "v$NOME" NoirPortoSombrio.apk versao.json --clobber
+            gh release edit "v$NOME" --notes-file notas.md --latest
+          else
+            gh release create "v$NOME" NoirPortoSombrio.apk versao.json --target main --title "Noir $NOME" --notes-file notas.md --latest
+          fi
